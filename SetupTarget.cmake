@@ -121,9 +121,18 @@ function(sg_setup_target)
     ## Export headers
     ##
     if(ARG_GENERATE_EXPORT_HEADER)
+      # Need this for for a static library, as the automatically generated header will depend on it
+      string(TOUPPER "${ARG_TARGET}_STATIC_DEFINE" STATIC_DEFINE)
+      string(MAKE_C_IDENTIFIER "${STATIC_DEFINE}" STATIC_DEFINE)
+
       include(GenerateExportHeader)
       generate_export_header(${ARG_TARGET}
+        STATIC_DEFINE ${STATIC_DEFINE}
         EXPORT_FILE_NAME "${CMAKE_BINARY_DIR}/include/${NAMESPACE_LOWER}/export/${NAMESPACE_TARGET_LOWER}.h")
+
+      if(ARG_STATIC)
+        target_compile_definitions(${ARG_TARGET} PUBLIC ${STATIC_DEFINE})
+      endif()
     endif()
   endif()
 
