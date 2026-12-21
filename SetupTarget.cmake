@@ -311,7 +311,7 @@ function(sg_setup_target)
   ##
   ## Version
   ##
-  set_target_properties(${TARGET} PROPERTIES
+  set_target_properties(${ARG_TARGET} PROPERTIES
     VERSION ${PROJECT_VERSION}
     SOVERSION ${PROJECT_VERSION_MAJOR})
 
