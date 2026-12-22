@@ -37,11 +37,6 @@ function(sg_setup_target)
     LINK_OPTIONS_PUBLIC
     LINK_OPTIONS_PRIVATE
     PROPERTIES
-    # For EXPORTED_SYMOLBS*:
-    #  - read commends in "Exported symbols" below, as this option can cause problems
-    #  - it's only valid in shared libraries and ELF platforms (i.e. Linux)
-    EXPORTED_SYMBOLS       # e.g. "c_api_*" "c_function"
-    EXPORTED_SYMBOLS_CXX   # e.g. "sg::*" "sg::net::*".
   )
   set(oneValueArgs
     TARGET
@@ -275,104 +270,6 @@ function(sg_setup_target)
 
         # Enable __cpluscplus header in MSVC for getting C++ version
         $<$<CXX_COMPILER_ID:MSVC>:/Zc:__cplusplus>)
-  endif()
-
-  ##
-  ## Exported symbols
-  ##
-  #
-  # BE CAREFUL BEFORE USING. YOU CAN CAUSE MORE PROBLEMS.
-  #
-  # Exports only the symbols matching the EXPORTED_SYMBOLS patterns from a shared library, through
-  # a generated linker version script. Does nothing unless the target is a shared library on an ELF
-  # platform.
-  #
-  # Sometimes VISIBILITY_HIDDEN alone is not enough. It sets -fvisibility=hidden and
-  # -fvisibility-inlines-hidden, but an explicit __attribute__((visibility("default"))) in a header
-  # overrides both, and third-party headers apply it freely (Boost does this through
-  # BOOST_SYMBOL_VISIBLE macro).  Whatever is marked that way leaks out of the library, including
-  # some inlined functions. Howeve, THIS IS NOT A PROBLEM if everyone is using the samee version of
-  # the libeary that is doing this.
-  #
-  # Caveats, in rough order of how likely they are to bite:
-  #
-  #  - A version script can only take away, never add.
-  #
-  #  - "local: *" also hides the inline statics described above, so each module ends up with its own
-  #    copy where it used to share one. That breaks anything whose identity is its address. Do not
-  #    use EXPORTED_SYMBOLS on a library that passes such types across its API.
-  #
-  #  - "local: *" hides typeinfo and vtables too, but that does not stop an exception being caught
-  #    by its exact type across the library boundary, nor dynamic_cast, AS LONG AS THE CLASS IS
-  #    HEADER-ONLY.
-  #
-  #  - A polymorphic class whose key function (its first non-inline virtual) lives in the library
-  #    is the exception to the above. Its typeinfo and vtable exist only in the library, so hiding
-  #    them makes callers fail to link, with "undefined reference to typeinfo for X". Give such
-  #    classes' _ZTI*/_ZTV* as patterns, or keep their virtuals inline.
-  #
-  #  - Windows needs nothing, as long as its exports come from __declspec(dllexport) rather than
-  #    from MinGW's auto-export or CMAKE_WINDOWS_EXPORT_ALL_SYMBOLS. macOS leaks in the same way as
-  #    ELF does, but wants -exported_symbols_list in a different format, which is not done here.
-  #
-  # Usage. Glob a whole namespace rather than naming symbols one by one: a list of names is easy to
-  # get wrong, and leaving a typeinfo out of it gives the link error above.
-  #
-  # EXPORTED_SYMBOLS_CXX takes demangled patterns. Give one per namespace; '*' spans '::', so a
-  # pattern covers nested namespaces too. Each pattern is also emitted in its typeinfo, typeinfo
-  # name and vtable forms, so a class's RTTI follows it out and callers can still link.
-  #
-  #   EXPORTED_SYMBOLS_CXX "sg::*"           # everything in sg, sg::net included
-  #   EXPORTED_SYMBOLS_CXX "sg::net::*"      # sg::net alone, the rest of sg stays in
-  #
-  # EXPORTED_SYMBOLS takes raw version script patterns, matched against the mangled name. Use it
-  # for extern "C" functions, which have no mangled name to demangle, and for anything a demangled
-  # pattern cannot reach:
-  #
-  #   EXPORTED_SYMBOLS "sg_c_api"
-  #
-  # Both may be given at once; they end up in the same script. Neither kind of pattern may contain
-  # a ';', which CMake would read as a list separator, but that no longer costs anything: the
-  # extern "C++" block and the ';' separators are generated here rather than written by hand.
-  #
-  # In a demangled pattern of your own, write '?' where a space belongs, as in
-  # "sg::net::operator==?*". A pattern holding a space would have to be quoted, and quoting a
-  # pattern turns globbing off, so it would then match one literal name only.
-  if((ARG_EXPORTED_SYMBOLS OR ARG_EXPORTED_SYMBOLS_CXX) AND ARG_LIBRARY AND UNIX AND NOT APPLE)
-    get_target_property(TARGET_TYPE ${ARG_TARGET} TYPE)
-    if(TARGET_TYPE STREQUAL "SHARED_LIBRARY")
-      set(GLOBAL_BLOCK "")
-
-      # Raw patterns, matched against the mangled name
-      if(ARG_EXPORTED_SYMBOLS)
-        list(JOIN ARG_EXPORTED_SYMBOLS ";\n    " RAW_PATTERNS)
-        string(APPEND GLOBAL_BLOCK "    ${RAW_PATTERNS};\n")
-      endif()
-
-      # Demangled patterns, in an extern "C++" block. Each is also given in its typeinfo, typeinfo
-      # name and vtable forms, so that a namespace glob takes a class's RTTI out with it rather
-      # than leaving callers unable to link. '?' stands in for the space: a pattern holding a space
-      # would have to be quoted, and quoting a pattern turns globbing off.
-      if(ARG_EXPORTED_SYMBOLS_CXX)
-        set(CXX_PATTERNS "")
-        foreach(pattern IN LISTS ARG_EXPORTED_SYMBOLS_CXX)
-          list(APPEND CXX_PATTERNS
-            "${pattern}"
-            "typeinfo?for?${pattern}"
-            "typeinfo?name?for?${pattern}"
-            "vtable?for?${pattern}")
-        endforeach()
-        list(JOIN CXX_PATTERNS ";\n      " CXX_PATTERNS)
-        string(APPEND GLOBAL_BLOCK "    extern \"C++\" {\n      ${CXX_PATTERNS};\n    };\n")
-      endif()
-
-      set(VERSION_SCRIPT "${CMAKE_CURRENT_BINARY_DIR}/${ARG_TARGET}.map")
-      # file(CONFIGURE) only rewrites the file when it changes, so it does not force a relink
-      file(CONFIGURE OUTPUT ${VERSION_SCRIPT}
-        CONTENT "{\n  global:\n@GLOBAL_BLOCK@  local:\n    *;\n};\n")
-      target_link_options(${ARG_TARGET} PRIVATE "LINKER:--version-script=${VERSION_SCRIPT}")
-      set_property(TARGET ${ARG_TARGET} APPEND PROPERTY LINK_DEPENDS ${VERSION_SCRIPT})
-    endif()
   endif()
 
   ##
