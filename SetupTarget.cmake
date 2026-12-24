@@ -382,7 +382,7 @@ function(sg_setup_target)
       set_space_separated_string(DOXYGEN_PREDEFINED ${_DEFINITIONS})
 
       # Create output DIR
-      set(DOXYGEN_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/docs/${NAMESPACE_LOWER}/${NAMESPACE_TARGET_LOWER})
+      set(DOXYGEN_OUTPUT_DIRECTORY ${PROJECT_BINARY_DIR}/docs/${NAMESPACE_LOWER}/${TARGET_LOWER})
       file(MAKE_DIRECTORY "${DOXYGEN_OUTPUT_DIRECTORY}")
 
       set(DOXYGEN_STRIP_FROM_PATH "${PROJECT_BINARY_DIR} ${CMAKE_BINARY_DIR} ${CMAKE_CURRENT_BINARY_DIR} ${ARG_DIRECTORY} ${CMAKE_CURRENT_LIST_DIR}")
@@ -397,7 +397,7 @@ function(sg_setup_target)
       set(DOXYFILE_OUT ${CMAKE_CURRENT_BINARY_DIR}/Doxyfile)
       configure_file_with_generator_expressions(${DOXYFILE_IN} ${DOXYFILE_OUT} @ONLY)
 
-      add_custom_target(doc_${NAMESPACE_LOWER}_${NAMESPACE_TARGET_LOWER}
+      add_custom_target(doc_${TARGET_LOWER}
         COMMAND ${DOXYGEN_EXECUTABLE} ${DOXYFILE_OUT}
         WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
         COMMENT "Generating API documentation for ${ARG_NAMESPACE}::${ARG_NAMESPACE_TARGET} ..."
@@ -406,7 +406,7 @@ function(sg_setup_target)
       if(NOT TARGET docs)
         add_custom_target(docs)
       endif()
-      add_dependencies(docs doc_${NAMESPACE_LOWER}_${NAMESPACE_TARGET_LOWER})
+      add_dependencies(docs doc_${TARGET_LOWER})
     endif()
   endif()
 
