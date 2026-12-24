@@ -30,5 +30,9 @@ function(add_sanitizer_suppression TARGET)
   configure_file(
     ${CMAKE_CURRENT_FUNCTION_LIST_DIR}/sanitizer_suppressions.cpp.in
     ${SUPP_FILE_CPP} @ONLY)
+
+  # The runtime calls this function while it starts up, before it can handle instrumented code:
+  # GCC's ThreadSanitizer crashes in it otherwise
+  set_source_files_properties(${SUPP_FILE_CPP} PROPERTIES COMPILE_OPTIONS -fno-sanitize=all)
   target_sources(${TARGET} PRIVATE ${SUPP_FILE_CPP})
 endfunction()
